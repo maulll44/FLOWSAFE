@@ -1,0 +1,1041 @@
+﻿function CitizenPage({ profile, onLogout }) {
+  const { state: s } = useSim();
+  const [selectedMapItem, setSelectedMapItem] = useState(null);
+
+  const stations = Array.isArray(s.stations) ? s.stations : [];
+  const alerts = Array.isArray(s.alerts) ? s.alerts : [];
+  const history = Array.isArray(s.history) ? s.history : [];
+  const latest = alerts[0];
+  const alertColor = latest
+    ? LEVEL_COLOR[latest.level] || '#577d5d'
+    : '#577d5d';
+
+  const regionLevel = String(
+    s.region?.level || latest?.level || 'NORMAL'
+  ).toUpperCase();
+
+  const palette = {
+    NORMAL: '#16a34a',
+    WASPADA: '#ca8a04',
+    SIAGA: '#ea580c',
+    BAHAYA: '#dc2626',
+  };
+
+  const color = palette[regionLevel] || '#64748b';
+
+  const getStationStatus = (station) => {
+    return String(station?.risk || regionLevel).toUpperCase();
+  };
+
+  const onlineCount = stations.filter((station) => station.online).length;
+  const offlineCount = stations.length - onlineCount;
+
+  const average = (values) => {
+    const valid = values
+      .map(Number)
+      .filter((value) => Number.isFinite(value));
+
+    if (!valid.length) return 0;
+
+    return valid.reduce((total, value) => total + value, 0) / valid.length;
+  };
+
+  const averageLevel = average(
+    stations.map((station) => station.level)
+  );
+
+  const averageRain = average(
+    stations.map((station) => station.rain)
+  );
+
+  const averageRise = average(
+    stations.map((station) => station.rise)
+  );
+
+  const chartData = history.map((item) => {
+    const levels = stations.map((station) => item[station.id])
+      .filter((value) => value !== undefined && value !== null);
+
+    const rainfall = stations.map((station) => item[`r${station.id}`])
+      .filter((value) => value !== undefined && value !== null);
+
+    return {
+      time: item.t || '-',
+      waterLevel: average(levels),
+      rainfall: average(rainfall),
+    };
+  });
+
+  const zoneStatuses = Object.fromEntries(
+    RISK_ZONES.map((zone, index) => [
+      zone.id,
+      getStationStatus(stations[index]),
+    ])
+  );
+
+  const settlementStationMap = [0, 1, 3, 6, 4];
+
+  const settlementStatuses = Object.fromEntries(
+    SETTLEMENTS.map((settlement, index) => [
+      settlement.id,
+      getStationStatus(stations[settlementStationMap[index]]),
+    ])
+  );
+
+  const activeSirenIds = s.siren?.active
+    ? SIRENS.map((siren) => siren.id)
+    : [];
+
+  const evacuationRoutes = EVACUATION_ROUTES.map((route) => ({
+    ...route,
+    visible: regionLevel === 'BAHAYA',
+  }));
+
+  const handleMapSelect = (item) => {
+    if (item.type === 'Sensor') {
+      const runtime = stations.find((station) => station.id === item.id);
+
+      setSelectedMapItem({
+        ...item,
+        data: runtime ? { ...item.data, ...runtime } : item.data,
+      });
+
+      return;
+    }
+
+    setSelectedMapItem(item);
+  };
+
+  const formatTime = (value) => {
+    if (!value) return '-';
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return String(value);
+
+    return format(date, 'dd MMM yyyy, HH:mm:ss', {
+      locale: id,
+    });
+  };
+
+  const panelStyle = {
+    background: '#ffffff',
+    border: '1px solid #e2e8e2',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    minWidth: 0,
+  };
+
+  const sectionTitle = {
+    margin: '0 0 17px',
+    color: '#263d2c',
+    fontSize: 16,
+    fontWeight: 800,
+  };
+
+  const metricStyle = {
+    background: '#ffffff',
+    border: '1px solid #e2e8e2',
+    borderRadius: 15,
+    padding: 18,
+    minWidth: 0,
+  };
+
+  const metricLabel = {
+    color: '#849087',
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: 0.5,
+    marginBottom: 12,
+  };
+
+  const metricValue = {
+    color: '#304b36',
+    fontSize: 25,
+    fontWeight: 900,
+    lineHeight: 1.2,
+  };
+
+  const statusBadge = (status) => {
+    const value = String(status || 'NORMAL').toUpperCase();
+
+    return {
+      display: 'inline-block',
+      padding: '5px 10px',
+      borderRadius: 30,
+      background: `${palette[value] || '#64748b'}18`,
+      color: palette[value] || '#64748b',
+      fontSize: 10,
+      fontWeight: 900,
+      letterSpacing: 0.4,
+    };
+  };
+
+  return (
+    <div style={{
+      minHeight: '100vh',
+      padding: '25px 18px 45px',
+      background: '#f4f7f2',
+      color: '#304b36',
+    }}>
+      <div style={{
+        maxWidth: 1450,
+        margin: '0 auto',
+      }}>
+
+        {/* HEADER */}
+        <header style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 15,
+          marginBottom: 22,
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+          }}>
+            <div style={{
+              width: 45,
+              height: 45,
+              display: 'grid',
+              placeItems: 'center',
+              background: '#315d3c',
+              color: '#fff',
+              borderRadius: 13,
+            }}>
+              <Waves size={25} />
+            </div>
+
+            <div>
+              <h1 style={{
+                margin: 0,
+                fontSize: 23,
+                fontWeight: 900,
+                letterSpacing: 1,
+              }}>
+                FLOWSAFE
+              </h1>
+              <span style={{ color: '#849087', fontSize: 11 }}>
+                Flood Early Warning System
+              </span>
+            </div>
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}>
+            <span style={{
+              color: '#647568',
+              fontSize: 12,
+              fontWeight: 700,
+            }}>
+              <UserCircle
+                size={15}
+                style={{ verticalAlign: 'middle', marginRight: 5 }}
+              />
+              {profile.full_name || 'Warga'}
+            </span>
+
+            <button
+              onClick={onLogout}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 15px',
+                border: '1px solid #dce6dc',
+                borderRadius: 9,
+                background: '#fff',
+                color: '#547c5a',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <LogOut size={16} />
+              Keluar
+            </button>
+          </div>
+        </header>
+
+        {/* HERO */}
+        <section style={{
+          padding: '27px 25px',
+          marginBottom: 20,
+          borderRadius: 18,
+          background: 'linear-gradient(120deg, #244d32, #477b50)',
+          color: '#fff',
+        }}>
+          <div style={{
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: 1,
+            opacity: 0.8,
+            marginBottom: 9,
+          }}>
+            DASHBOARD PEMANTAUAN WARGA
+          </div>
+
+          <h2 style={{
+            margin: '0 0 9px',
+            fontSize: 25,
+          }}>
+            Selamat datang, {profile.full_name || 'Warga'}!
+          </h2>
+
+          <p style={{
+            margin: 0,
+            maxWidth: 650,
+            fontSize: 13,
+            lineHeight: 1.7,
+            opacity: 0.9,
+          }}>
+            Pantau kondisi sungai, sensor, wilayah berisiko, peringatan,
+            dan informasi evakuasi melalui FLOWSAFE.
+          </p>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginTop: 17,
+            fontSize: 11,
+            fontWeight: 800,
+          }}>
+            <span style={{
+              width: 9,
+              height: 9,
+              borderRadius: '50%',
+              background: s.running ? '#86efac' : '#fbbf24',
+            }} />
+            {s.running ? 'MESIN SIMULASI AKTIF' : 'MESIN SIMULASI BERHENTI'}
+            <span style={{
+              marginLeft: 5,
+              padding: '4px 8px',
+              background: '#ffffff22',
+              borderRadius: 20,
+            }}>
+              DATA SIMULASI
+            </span>
+          </div>
+        </section>
+
+        {/* STATUS UTAMA */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+          gap: 13,
+          marginBottom: 20,
+        }}>
+          <div style={metricStyle}>
+            <div style={metricLabel}>STATUS WILAYAH</div>
+            <div style={{
+              ...metricValue,
+              color,
+              fontSize: 21,
+            }}>
+              {regionLevel}
+            </div>
+            <p style={{ color: '#849087', fontSize: 11, marginBottom: 0 }}>
+              Tingkat risiko simulasi
+            </p>
+          </div>
+
+          <div style={metricStyle}>
+            <div style={metricLabel}>TINGGI AIR RATA-RATA</div>
+            <div style={metricValue}>
+              {averageLevel.toFixed(1)} <span style={{ fontSize: 13 }}>cm</span>
+            </div>
+            <p style={{ color: '#849087', fontSize: 11, marginBottom: 0 }}>
+              Rata-rata seluruh sensor
+            </p>
+          </div>
+
+          <div style={metricStyle}>
+            <div style={metricLabel}>CURAH HUJAN RATA-RATA</div>
+            <div style={metricValue}>
+              {averageRain.toFixed(1)} <span style={{ fontSize: 13 }}>mm/jam</span>
+            </div>
+            <p style={{ color: '#849087', fontSize: 11, marginBottom: 0 }}>
+              Pembacaan sensor simulasi
+            </p>
+          </div>
+
+          <div style={metricStyle}>
+            <div style={metricLabel}>SENSOR ONLINE</div>
+            <div style={{
+              ...metricValue,
+              color: onlineCount === stations.length ? '#16a34a' : '#d97706',
+            }}>
+              {onlineCount}/{stations.length}
+            </div>
+            <p style={{ color: '#849087', fontSize: 11, marginBottom: 0 }}>
+              {offlineCount} sensor tidak terhubung
+            </p>
+          </div>
+
+          <div style={metricStyle}>
+            <div style={metricLabel}>STATUS SIRENE</div>
+            <div style={{
+              ...metricValue,
+              color: s.siren?.active ? '#dc2626' : '#16a34a',
+              fontSize: 21,
+            }}>
+              {s.siren?.active ? 'AKTIF' : 'NONAKTIF'}
+            </div>
+            <p style={{ color: '#849087', fontSize: 11, marginBottom: 0 }}>
+              Status aktivasi global simulasi
+            </p>
+          </div>
+        </div>
+
+        {/* PETA */}
+        <section style={panelStyle}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 15,
+          }}>
+            <div>
+              <h3 style={sectionTitle}>Peta Pemantauan FLOWSAFE</h3>
+              <p style={{
+                margin: '-9px 0 0',
+                color: '#849087',
+                fontSize: 11,
+              }}>
+                Pilih simbol pada peta untuk melihat informasi detail.
+              </p>
+            </div>
+
+            <span style={statusBadge(regionLevel)}>
+              STATUS {regionLevel}
+            </span>
+          </div>
+
+          <FictionalMap
+            stationStatuses={Object.fromEntries(
+              stations.map((station) => [
+                station.id,
+                getStationStatus(station),
+              ])
+            )}
+            activeSirenIds={activeSirenIds}
+            zoneStatuses={zoneStatuses}
+            settlementStatuses={settlementStatuses}
+            evacuationRoutes={evacuationRoutes}
+            showRiskZones
+            showRoads
+            showRoutes={regionLevel === 'BAHAYA'}
+            showStations
+            showSirens
+            showPosts
+            showSettlements
+            showBridges
+            showEvacuationPoints
+            selectedId={selectedMapItem?.id}
+            onSelect={handleMapSelect}
+          />
+
+          <MapLegend />
+
+          <div style={{ marginTop: 15 }}>
+            <MapInfoPanel
+              selected={selectedMapItem}
+              onClose={() => setSelectedMapItem(null)}
+            />
+          </div>
+        </section>
+
+        {/* SENSOR */}
+        <section style={panelStyle}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}>
+            <h3 style={sectionTitle}>
+              <Radio
+                size={18}
+                style={{ verticalAlign: 'middle', marginRight: 8 }}
+              />
+              Pemantauan 8 Stasiun Sensor
+            </h3>
+
+            <span style={{
+              color: '#849087',
+              fontSize: 11,
+            }}>
+              {stations.length} stasiun terdaftar
+            </span>
+          </div>
+
+          {stations.length === 0 ? (
+            <p style={{ color: '#849087', fontSize: 13 }}>
+              Data sensor belum tersedia.
+            </p>
+          ) : (
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 12,
+            }}>
+              {stations.map((station) => {
+                const status = getStationStatus(station);
+                const stationColor = palette[status] || '#64748b';
+
+                return (
+                  <div key={station.id} style={{
+                    padding: 15,
+                    border: '1px solid #e5ebe4',
+                    borderRadius: 12,
+                    background: '#fbfdfb',
+                    minWidth: 0,
+                  }}>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 13,
+                    }}>
+                      <strong style={{ fontSize: 13 }}>
+                        {station.name || station.id}
+                      </strong>
+
+                      <span style={statusBadge(status)}>
+                        {status}
+                      </span>
+                    </div>
+
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 12,
+                    }}>
+                      <div>
+                        <div style={metricLabel}>TINGGI AIR</div>
+                        <strong style={{
+                          fontSize: 20,
+                          color: stationColor,
+                        }}>
+                          {Number(station.level || 0).toFixed(1)}
+                        </strong>
+                        <span style={{ color: '#849087', fontSize: 10 }}> cm</span>
+                      </div>
+
+                      <div>
+                        <div style={metricLabel}>CURAH HUJAN</div>
+                        <strong style={{ fontSize: 20, color: '#2563eb' }}>
+                          {Number(station.rain || 0).toFixed(1)}
+                        </strong>
+                        <span style={{ color: '#849087', fontSize: 10 }}> mm/jam</span>
+                      </div>
+
+                      <div>
+                        <div style={metricLabel}>KENAIKAN AIR</div>
+                        <strong style={{ fontSize: 15, color: '#475569' }}>
+                          {Number(station.rise || 0).toFixed(2)}
+                        </strong>
+                        <span style={{ color: '#849087', fontSize: 10 }}> cm</span>
+                      </div>
+
+                      <div>
+                        <div style={metricLabel}>KONEKSI</div>
+                        <strong style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          color: station.online ? '#16a34a' : '#dc2626',
+                          fontSize: 12,
+                        }}>
+                          {station.online
+                            ? <><Wifi size={14} /> ONLINE</>
+                            : <><WifiOff size={14} /> OFFLINE</>}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div style={{
+                      marginTop: 12,
+                      paddingTop: 9,
+                      borderTop: '1px solid #edf1eb',
+                      color: '#94a3a0',
+                      fontSize: 10,
+                    }}>
+                      Pembaruan: {formatTime(station.updated)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* GRAFIK */}
+        <section style={panelStyle}>
+          <h3 style={sectionTitle}>
+            <Activity
+              size={18}
+              style={{ verticalAlign: 'middle', marginRight: 8 }}
+            />
+            Grafik Pemantauan Kondisi Sungai
+          </h3>
+
+          <p style={{
+            marginTop: -9,
+            marginBottom: 20,
+            color: '#849087',
+            fontSize: 11,
+          }}>
+            Rata-rata tinggi air dan curah hujan dari riwayat simulasi.
+          </p>
+
+          {chartData.length === 0 ? (
+            <div style={{
+              padding: 35,
+              textAlign: 'center',
+              color: '#849087',
+              background: '#f8faf8',
+              borderRadius: 12,
+              fontSize: 12,
+            }}>
+              Belum tersedia riwayat grafik. Data akan muncul setelah simulasi berjalan.
+            </div>
+          ) : (
+            <div style={{ width: '100%', height: 310 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={chartData}
+                  margin={{ top: 10, right: 15, left: 0, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5ebe4" />
+                  <XAxis
+                    dataKey="time"
+                    tick={{ fontSize: 10, fill: '#849087' }}
+                  />
+                  <YAxis
+                    yAxisId="water"
+                    tick={{ fontSize: 10, fill: '#2563eb' }}
+                    label={{
+                      value: 'Tinggi air (cm)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      style: { fill: '#2563eb', fontSize: 10 },
+                    }}
+                  />
+                  <YAxis
+                    yAxisId="rain"
+                    orientation="right"
+                    tick={{ fontSize: 10, fill: '#d97706' }}
+                  />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    yAxisId="water"
+                    type="monotone"
+                    dataKey="waterLevel"
+                    name="Tinggi air rata-rata (cm)"
+                    stroke="#2563eb"
+                    strokeWidth={2.5}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Line
+                    yAxisId="rain"
+                    type="monotone"
+                    dataKey="rainfall"
+                    name="Curah hujan rata-rata (mm/jam)"
+                    stroke="#d97706"
+                    strokeWidth={2.5}
+                    dot={false}
+                    connectNulls
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        {/* SIRENE */}
+        <section style={panelStyle}>
+          <h3 style={sectionTitle}>
+            <Siren
+              size={18}
+              style={{ verticalAlign: 'middle', marginRight: 8 }}
+            />
+            Informasi Sirene Peringatan
+          </h3>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 13,
+            padding: 16,
+            marginBottom: 15,
+            borderRadius: 12,
+            background: s.siren?.active ? '#fef2f2' : '#f0fdf4',
+            border: `1px solid ${s.siren?.active ? '#fecaca' : '#bbf7d0'}`,
+          }}>
+            <div style={{
+              width: 43,
+              height: 43,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 12,
+              color: s.siren?.active ? '#dc2626' : '#16a34a',
+              background: '#ffffff',
+            }}>
+              <Siren size={23} />
+            </div>
+
+            <div>
+              <strong style={{
+                color: s.siren?.active ? '#dc2626' : '#16a34a',
+                fontSize: 15,
+              }}>
+                {s.siren?.active ? 'SIRENE SIMULASI AKTIF' : 'SIRENE SIMULASI NONAKTIF'}
+              </strong>
+              <p style={{
+                margin: '4px 0 0',
+                color: '#647568',
+                fontSize: 11,
+              }}>
+                {s.siren?.active
+                  ? `Aktivasi simulasi: ${formatTime(s.siren.since)}`
+                  : 'Belum ada aktivasi sirene pada simulasi saat ini.'}
+              </p>
+            </div>
+          </div>
+
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: 10,
+          }}>
+            {SIRENS.map((siren) => (
+              <div key={siren.id} style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: 12,
+                border: '1px solid #e5ebe4',
+                borderRadius: 10,
+              }}>
+                <div>
+                  <strong style={{ display: 'block', fontSize: 12 }}>
+                    {siren.name}
+                  </strong>
+                  <span style={{ color: '#94a3a0', fontSize: 10 }}>
+                    {siren.id}
+                  </span>
+                </div>
+
+                <span style={statusBadge(s.siren?.active ? 'AKTIF' : 'NONAKTIF')}>
+                  {s.siren?.active ? 'AKTIF' : 'NONAKTIF'}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <p style={{
+            margin: '13px 0 0',
+            color: '#849087',
+            fontSize: 10,
+            lineHeight: 1.6,
+          }}>
+            Status seluruh titik sirene mengikuti aktivasi sirene global pada simulasi.
+            Dashboard Warga hanya menyediakan informasi, bukan kontrol perangkat.
+          </p>
+        </section>
+
+        {/* EVAKUASI */}
+        <section style={panelStyle}>
+          <h3 style={sectionTitle}>
+            <RouteIcon
+              size={18}
+              style={{ verticalAlign: 'middle', marginRight: 8 }}
+            />
+            Titik dan Jalur Evakuasi
+          </h3>
+
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: 12,
+          }}>
+            {EVACUATION_POINTS.map((point) => (
+              <div key={point.id} style={{
+                padding: 15,
+                border: '1px solid #dcebe0',
+                background: '#f7fcf8',
+                borderRadius: 12,
+              }}>
+                <MapPin size={19} color="#16a34a" />
+                <strong style={{
+                  display: 'block',
+                  marginTop: 8,
+                  fontSize: 13,
+                }}>
+                  {point.name}
+                </strong>
+                <span style={{
+                  display: 'block',
+                  marginTop: 4,
+                  color: '#849087',
+                  fontSize: 10,
+                }}>
+                  {point.id} Â· Titik evakuasi simulasi
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div style={{
+            marginTop: 15,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 10,
+          }}>
+            {EVACUATION_ROUTES.map((route) => (
+              <div key={route.id} style={{
+                padding: 13,
+                border: '1px solid #e5ebe4',
+                borderRadius: 10,
+              }}>
+                <strong style={{ fontSize: 12 }}>{route.name}</strong>
+                <p style={{
+                  margin: '5px 0 0',
+                  color: '#849087',
+                  fontSize: 10,
+                }}>
+                  {route.settlementId} â†’ {route.destination}
+                  {route.alternate ? ' Â· Jalur alternatif' : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div style={{
+            marginTop: 14,
+            padding: 12,
+            borderRadius: 9,
+            background: '#fff7e9',
+            color: '#89652d',
+            fontSize: 11,
+            lineHeight: 1.7,
+          }}>
+            Jalur pada peta merupakan rancangan simulasi, bukan petunjuk navigasi
+            evakuasi nyata. Ikuti arahan petugas dan informasi resmi setempat.
+          </div>
+        </section>
+
+        {/* PERINGATAN */}
+        <section style={panelStyle}>
+          <h3 style={sectionTitle}>
+            <Bell
+              size={18}
+              style={{ verticalAlign: 'middle', marginRight: 8 }}
+            />
+            Informasi Peringatan Banjir
+          </h3>
+
+          {latest ? (
+            <div style={{
+              padding: 17,
+              background: '#fbfdfb',
+              border: `1px solid ${alertColor}`,
+              borderLeft: `5px solid ${alertColor}`,
+              borderRadius: 11,
+            }}>
+              <strong style={{
+                color: alertColor,
+                fontSize: 15,
+              }}>
+                {latest.level} â€” {latest.location || 'Lokasi tidak tersedia'}
+              </strong>
+
+              <p style={{
+                color: '#526257',
+                fontSize: 13,
+                lineHeight: 1.7,
+              }}>
+                {latest.desc || 'Tidak ada keterangan tambahan.'}
+              </p>
+
+              <p style={{
+                color: '#849087',
+                fontSize: 11,
+              }}>
+                <MapPin size={13} style={{
+                  verticalAlign: 'middle',
+                  marginRight: 5,
+                }} />
+                {latest.from || 'Sumber simulasi'}
+                {' Â· '}
+                {formatTime(latest.ts)}
+              </p>
+
+              <div style={{
+                padding: 12,
+                background: '#f0f6ef',
+                borderRadius: 9,
+                color: '#426349',
+                fontSize: 12,
+              }}>
+                <strong>Rekomendasi tindakan:</strong>
+                <p style={{ margin: '5px 0 0' }}>
+                  {latest.action || 'Tetap waspada dan ikuti informasi petugas.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div style={{
+              padding: 25,
+              background: '#f6faf5',
+              borderRadius: 11,
+              textAlign: 'center',
+              color: '#849087',
+            }}>
+              <ShieldCheck size={32} color="#577d5d" />
+              <p style={{ fontSize: 13 }}>
+                Belum ada peringatan banjir dalam data simulasi.
+              </p>
+            </div>
+          )}
+
+          <h4 style={{
+            margin: '22px 0 12px',
+            color: '#526257',
+            fontSize: 12,
+          }}>
+            Riwayat peringatan terbaru
+          </h4>
+
+          {alerts.length === 0 ? (
+            <p style={{ color: '#849087', fontSize: 12 }}>
+              Belum ada riwayat peringatan.
+            </p>
+          ) : (
+            alerts.slice(0, 5).map((alert, index) => (
+              <div key={alert.id || index} style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+                padding: '11px 0',
+                borderBottom: '1px solid #edf1eb',
+              }}>
+                <div>
+                  <strong style={{
+                    display: 'block',
+                    color: palette[alert.level] || '#64748b',
+                    fontSize: 12,
+                  }}>
+                    {alert.level || 'INFORMASI'}
+                  </strong>
+                  <span style={{
+                    color: '#849087',
+                    fontSize: 10,
+                  }}>
+                    {alert.location || 'Wilayah demo FLOWSAFE'}
+                  </span>
+                </div>
+
+                <span style={{
+                  color: '#849087',
+                  fontSize: 10,
+                }}>
+                  {formatTime(alert.ts)}
+                </span>
+              </div>
+            ))
+          )}
+        </section>
+
+        {/* PANDUAN KESELAMATAN */}
+        <section style={panelStyle}>
+          <h3 style={sectionTitle}>
+            <ShieldCheck
+              size={18}
+              style={{ verticalAlign: 'middle', marginRight: 8 }}
+            />
+            Panduan Keselamatan Banjir
+          </h3>
+
+          {[
+            'Pantau informasi peringatan dari petugas dan sumber resmi.',
+            'Jauhi sungai dan daerah yang mengalami kenaikan air.',
+            'Matikan sumber listrik jika air mulai memasuki rumah dan aman untuk melakukannya.',
+            'Siapkan dokumen penting, obat-obatan, dan kebutuhan darurat.',
+            'Ikuti jalur evakuasi resmi menuju tempat yang lebih aman.',
+          ].map((item, index) => (
+            <div key={index} style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              padding: '10px 0',
+              borderBottom: index === 4 ? 'none' : '1px solid #edf1eb',
+              color: '#526257',
+              fontSize: 13,
+              lineHeight: 1.6,
+            }}>
+              <ShieldCheck
+                size={16}
+                color="#577d5d"
+                style={{ flexShrink: 0, marginTop: 2 }}
+              />
+              {item}
+            </div>
+          ))}
+        </section>
+
+        {/* INFORMASI PROTOTIPE */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 10,
+          padding: 15,
+          background: '#fff7e9',
+          border: '1px solid #f0dfbd',
+          borderRadius: 11,
+          color: '#89652d',
+          fontSize: 11,
+          lineHeight: 1.7,
+        }}>
+          <Info size={17} style={{ flexShrink: 0 }} />
+          <span>
+            <strong>Informasi prototipe:</strong> Seluruh data sensor, grafik,
+            status sirene, peta, dan jalur evakuasi pada dashboard ini merupakan
+            simulasi FLOWSAFE. Sistem belum terhubung dengan sensor maupun
+            perangkat sirene fisik. Jangan gunakan sebagai satu-satunya dasar
+            keputusan evakuasi nyata.
+          </span>
+        </div>
+
+        <footer style={{
+          marginTop: 22,
+          textAlign: 'center',
+          color: '#94a3a0',
+          fontSize: 10,
+        }}>
+          FLOWSAFE Â· Flood Early Warning System Â· Citizen Dashboard
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+
